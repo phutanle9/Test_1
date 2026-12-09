@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Test_1 — Three.js Kinetic Sculpture</title>
+    <title>Happy Birthday — Special 3D Cake</title>
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -16,14 +16,22 @@
   </head>
   <body>
     <div id="hud">
-      <h1>Kinetic Sculpture</h1>
-      <p>Drag to orbit · Scroll to zoom · Move mouse for light</p>
+      <div class="badge">SPECIAL EDITION</div>
+      <h1>Happy Birthday! 🎂</h1>
+      <p>Kéo để xoay · Cuộn để zoom · Thổi nến để bung pháo giấy</p>
       <div class="controls">
-        <button id="toggle-play" type="button">Pause</button>
-        <button id="toggle-orbit" type="button">Auto-Orbit: On</button>
-        <button id="cycle-theme" type="button">Theme: Cyber</button>
+        <button id="btn-blow" class="primary" type="button">🕯️ Thổi nến</button>
+        <button id="btn-confetti" type="button">🎉 Pháo giấy</button>
+        <button id="btn-music" type="button">🎵 Nhạc: Tắt</button>
+        <button id="btn-flavor" type="button">🍰 Vị: Dâu Kem</button>
+        <button id="btn-orbit" type="button">🔄 Tự xoay: Bật</button>
       </div>
     </div>
+
+    <div id="wish-banner" class="hidden">
+      ✨ Chúc mừng sinh nhật! Mọi điều ước đều thành hiện thực! ✨
+    </div>
+
     <script type="module" src="./main.js"></script>
   </body>
 </html>
