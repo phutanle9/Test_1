@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ---------------------------------------------------------------------------
 // Procedural Textures
@@ -207,26 +203,14 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 0.92;
 document.body.appendChild(renderer.domElement);
 
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.38,
-  0.58,
-  0.84
-);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
-
-// Warm Studio IBL
+// Balanced Studio IBL
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 const roomEnv = new RoomEnvironment();
 scene.environment = pmremGenerator.fromScene(roomEnv, 0.04).texture;
-scene.environmentIntensity = 0.85;
+scene.environmentIntensity = 0.45;
 roomEnv.dispose();
 pmremGenerator.dispose();
 
@@ -241,15 +225,15 @@ controls.maxPolarAngle = Math.PI * 0.56;
 controls.enabled = false;
 
 // ---------------------------------------------------------------------------
-// Workshop Lighting (supports Day / Mystic Night transition)
+// Workshop Lighting (supports Day / Mystic Night transition, glare-free)
 // ---------------------------------------------------------------------------
-const ambientLight = new THREE.AmbientLight(0xfff1dc, 0.85);
+const ambientLight = new THREE.AmbientLight(0xfff1dc, 0.45);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x6b442a, 0.65);
+const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x6b442a, 0.35);
 scene.add(hemiLight);
 
-const keyLight = new THREE.SpotLight(0xfff4de, 52, 24, Math.PI * 0.34, 0.55, 1.35);
+const keyLight = new THREE.SpotLight(0xfff4de, 22, 24, Math.PI * 0.34, 0.55, 1.35);
 keyLight.position.set(3.2, 6.2, 5.5);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
@@ -257,11 +241,11 @@ keyLight.shadow.bias = -0.0003;
 keyLight.target.position.set(0, -0.2, 0);
 scene.add(keyLight, keyLight.target);
 
-const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.9);
+const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.45);
 rimLight.position.set(-4.8, 3.2, -3.5);
 scene.add(rimLight);
 
-const warmBackLight = new THREE.PointLight(0xffb35c, 5.0, 14, 1.4);
+const warmBackLight = new THREE.PointLight(0xffb35c, 1.6, 14, 1.4);
 warmBackLight.position.set(3.2, 2.4, -3.5);
 scene.add(warmBackLight);
 
@@ -349,8 +333,8 @@ for (let i = 0; i <= 12; i++) {
 
   if (i > 0 && i < 12 && i % 2 === 1) {
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.095, 12, 12),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.0, 0.9) })
+      new THREE.SphereGeometry(0.085, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a })
     );
     bulb.position.set(x, y - 0.09, z);
     stringGroup.add(bulb);
@@ -544,8 +528,8 @@ const interiorGroup = new THREE.Group();
 bottleAnchor.add(interiorGroup);
 
 const glowTex = createGlowTexture();
-const sunMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 2.0, 0.85) });
-const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 24), sunMat);
+const sunMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 24), sunMat);
 sunMesh.position.set(0.75, 0.78, -0.35);
 interiorGroup.add(sunMesh);
 
@@ -553,13 +537,13 @@ const sunHalo = new THREE.Sprite(
   new THREE.SpriteMaterial({
     map: glowTex,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.22,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
 );
 sunHalo.position.copy(sunMesh.position);
-sunHalo.scale.set(1.2, 1.2, 1);
+sunHalo.scale.set(0.65, 0.65, 1);
 interiorGroup.add(sunHalo);
 
 const cloudMat = new THREE.MeshStandardMaterial({
@@ -748,10 +732,10 @@ const goldTrimMat = new THREE.MeshStandardMaterial({
   roughness: 0.22,
 });
 const lanternGlowMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color(2.7, 1.95, 0.72),
+  color: 0xfbbf24,
 });
 const arcaneCrystalMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color(0.55, 2.4, 2.8),
+  color: 0x22d3ee,
 });
 
 const plainSailMat = new THREE.MeshStandardMaterial({
@@ -1030,10 +1014,10 @@ const sporeGeo = new THREE.BufferGeometry();
 sporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
 const sporeMat = new THREE.PointsMaterial({
   map: glowTex,
-  color: new THREE.Color(0.6, 2.2, 2.5),
-  size: 0.085,
+  color: 0x67e8f9,
+  size: 0.065,
   transparent: true,
-  opacity: 0.72,
+  opacity: 0.45,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
 });
@@ -1300,20 +1284,18 @@ atmosphereBtn.addEventListener('click', () => {
     atmosphereBtn.textContent = '☀️ Ban ngày';
     scene.background.setHex(0x161c2e);
     scene.fog.color.setHex(0x141a2b);
-    ambientLight.intensity = 0.35;
-    hemiLight.intensity = 0.25;
-    keyLight.intensity = 18;
-    sunMat.color.setRGB(1.4, 2.0, 2.8);
-    bloomPass.strength = 0.62;
+    ambientLight.intensity = 0.28;
+    hemiLight.intensity = 0.2;
+    keyLight.intensity = 10;
+    sunMat.color.setHex(0xbae6fd);
   } else {
     atmosphereBtn.textContent = '🌙 Đêm huyền bí';
     scene.background.setHex(0x8e7259);
     scene.fog.color.setHex(0x7c6049);
-    ambientLight.intensity = 0.85;
-    hemiLight.intensity = 0.65;
-    keyLight.intensity = 52;
-    sunMat.color.setRGB(2.5, 2.0, 0.85);
-    bloomPass.strength = 0.38;
+    ambientLight.intensity = 0.45;
+    hemiLight.intensity = 0.35;
+    keyLight.intensity = 22;
+    sunMat.color.setHex(0xfde047);
   }
 });
 
@@ -1335,7 +1317,6 @@ function handleResizeAndOrientation() {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-  composer.setSize(window.innerWidth, window.innerHeight);
   resetCameraPosition();
   if (shipState.gyroEnabled) {
     shipState.gyroBaselineBeta = null;
@@ -1440,7 +1421,7 @@ function animate() {
   if (controls.enabled) {
     controls.update();
   }
-  composer.render();
+  renderer.render(scene, camera);
 }
 
 animate();
