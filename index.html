@@ -2,8 +2,11 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Happy Birthday — Special 3D Cake</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Happy Birthday — Ship in a Bottle 3D</title>
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -16,20 +19,62 @@
   </head>
   <body>
     <div id="hud">
-      <div class="badge">SPECIAL EDITION</div>
-      <h1>Happy Birthday! 🎂</h1>
-      <p>Kéo để xoay · Cuộn để zoom · Thổi nến để bung pháo giấy</p>
-      <div class="controls">
-        <button id="btn-blow" class="primary" type="button">🕯️ Thổi nến</button>
-        <button id="btn-confetti" type="button">🎉 Pháo giấy</button>
-        <button id="btn-music" type="button">🎵 Nhạc: Tắt</button>
-        <button id="btn-flavor" type="button">🍰 Vị: Dâu Kem</button>
-        <button id="btn-orbit" type="button">🔄 Tự xoay: Bật</button>
+      <div class="hud-header">
+        <div>
+          <div class="badge">HAPPY BIRTHDAY EDITION</div>
+          <h1>Con Tàu Trong Chai ⛵</h1>
+        </div>
+        <button id="btn-toggle-hud" class="icon-btn" type="button" title="Thu gọn / Mở rộng">
+          ▾
+        </button>
+      </div>
+
+      <div id="hud-body">
+        <p class="subtitle">
+          Cái chai đứng yên · Nghiêng &amp; xoay riêng con tàu theo ý muốn
+        </p>
+
+        <div class="mode-row">
+          <button id="btn-mode-ship" class="mode-btn active" type="button">
+            ⛵ Điều khiển tàu
+          </button>
+          <button id="btn-mode-orbit" class="mode-btn" type="button">
+            🎥 Xoay góc nhìn
+          </button>
+        </div>
+
+        <div class="sliders">
+          <label class="slider-row">
+            <span>Nghiêng ngang</span>
+            <input id="slider-roll" type="range" min="-35" max="35" value="0" step="0.5" />
+            <span id="val-roll" class="val">0°</span>
+          </label>
+          <label class="slider-row">
+            <span>Nghiêng dọc</span>
+            <input id="slider-pitch" type="range" min="-30" max="30" value="0" step="0.5" />
+            <span id="val-pitch" class="val">0°</span>
+          </label>
+          <label class="slider-row">
+            <span>Xoay con tàu</span>
+            <input id="slider-yaw" type="range" min="-180" max="180" value="0" step="1" />
+            <span id="val-yaw" class="val">0°</span>
+          </label>
+        </div>
+
+        <div class="controls">
+          <button id="btn-gyro" class="primary" type="button">📱 Cảm biến: Tắt</button>
+          <button id="btn-recenter" type="button">🎯 Cân bằng</button>
+          <button id="btn-celebrate" type="button">🎉 Pháo giấy</button>
+          <button id="btn-music" type="button">🎵 Nhạc: Tắt</button>
+          <button id="btn-spin" type="button">🧭 Tự xoay tàu: Tắt</button>
+        </div>
       </div>
     </div>
 
-    <div id="wish-banner" class="hidden">
-      ✨ Chúc mừng sinh nhật! Mọi điều ước đều thành hiện thực! ✨
+    <div id="gyro-status" class="hidden"></div>
+
+    <div id="wish-banner">
+      ✨ Chúc Mừng Sinh Nhật! Vững tay lái vượt mọi sóng gió, vạn sự bình an! ⛵🎂
     </div>
 
     <script type="module" src="./main.js"></script>
