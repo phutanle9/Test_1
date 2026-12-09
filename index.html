@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>Happy Birthday — Ship in a Bottle 3D</title>
+    <title>Arcane Galleon — Fantasy Ship in a Bottle 3D</title>
     <link rel="stylesheet" href="./style.css" />
     <script type="importmap">
       {
@@ -21,8 +21,8 @@
     <div id="hud">
       <div class="hud-header">
         <div>
-          <div class="badge">HAPPY BIRTHDAY EDITION</div>
-          <h1>Con Tàu Trong Chai ⛵</h1>
+          <div class="badge">ARCANE VOYAGE · 3D</div>
+          <h1>Chiến Thuyền Huyền Thoại ⛵</h1>
         </div>
         <button id="btn-toggle-hud" class="icon-btn" type="button" title="Thu gọn / Mở rộng">
           ▾
@@ -31,7 +31,7 @@
 
       <div id="hud-body">
         <p class="subtitle">
-          Cái chai đứng yên · Nghiêng &amp; xoay riêng con tàu theo ý muốn
+          Cái chai đứng yên · Nghiêng &amp; xoay riêng chiến thuyền bên trong
         </p>
 
         <div class="mode-row">
@@ -63,19 +63,15 @@
 
         <div class="controls">
           <button id="btn-gyro" class="primary" type="button">📱 Cảm biến: Tắt</button>
+          <button id="btn-landscape" type="button">📲 Xoay ngang</button>
           <button id="btn-recenter" type="button">🎯 Cân bằng</button>
-          <button id="btn-celebrate" type="button">🎉 Pháo giấy</button>
-          <button id="btn-music" type="button">🎵 Nhạc: Tắt</button>
-          <button id="btn-spin" type="button">🧭 Tự xoay tàu: Tắt</button>
+          <button id="btn-atmosphere" type="button">🌙 Đêm huyền bí</button>
+          <button id="btn-spin" type="button">🧭 Tự xoay: Tắt</button>
         </div>
       </div>
     </div>
 
     <div id="gyro-status" class="hidden"></div>
-
-    <div id="wish-banner">
-      ✨ Chúc Mừng Sinh Nhật! Vững tay lái vượt mọi sóng gió, vạn sự bình an! ⛵🎂
-    </div>
 
     <script type="module" src="./main.js"></script>
   </body>

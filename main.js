@@ -39,6 +39,74 @@ function createWoodTexture(baseHex = '#b57c4a', grainHex = '#7c4b24', repeatX = 
   return tex;
 }
 
+function createFantasySailTexture(withEmblem = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Warm parchment-cream canvas
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#fff9e6');
+  grad.addColorStop(1, '#f3e2be');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle vertical cloth panel seams
+  ctx.strokeStyle = 'rgba(160, 120, 70, 0.22)';
+  ctx.lineWidth = 2;
+  for (let x = 32; x < 256; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 256);
+    ctx.stroke();
+  }
+
+  // Gold embroidered border
+  ctx.strokeStyle = '#d97706';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 240, 240);
+
+  if (withEmblem) {
+    // Celestial Compass-Sun Fantasy Sigil
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.strokeStyle = '#b45309';
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 8-point star
+    ctx.fillStyle = '#d97706';
+    for (let i = 0; i < 8; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, -64);
+      ctx.lineTo(9, -18);
+      ctx.lineTo(-9, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createCorkTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -79,10 +147,6 @@ function createSketchpadTexture() {
   ctx.lineTo(232, 140);
   ctx.moveTo(128, 30);
   ctx.lineTo(128, 280);
-  ctx.stroke();
-
-  // Simple ship blueprint lines
-  ctx.beginPath();
   ctx.arc(128, 195, 52, 0, Math.PI);
   ctx.stroke();
 
@@ -111,7 +175,7 @@ function createGlowTexture(inner = 'rgba(255, 250, 215, 1)', mid = 'rgba(255, 19
 // ---------------------------------------------------------------------------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8e7259);
-scene.fog = new THREE.FogExp2(0x7c6049, 0.028);
+scene.fog = new THREE.FogExp2(0x7c6049, 0.026);
 
 const camera = new THREE.PerspectiveCamera(
   40,
@@ -121,8 +185,19 @@ const camera = new THREE.PerspectiveCamera(
 );
 
 function resetCameraPosition() {
-  const isPortrait = window.innerHeight > window.innerWidth;
-  camera.position.set(0.18, isPortrait ? 0.88 : 0.62, isPortrait ? 8.6 : 6.25);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const isPortrait = h > w;
+  const isMobileLandscape = !isPortrait && h < 540;
+
+  if (isPortrait) {
+    camera.position.set(0.18, 0.88, 8.6);
+  } else if (isMobileLandscape) {
+    // Shift camera slightly left so bottle sits cleanly to the right of the compact landscape HUD
+    camera.position.set(-0.35, 0.48, 6.2);
+  } else {
+    camera.position.set(0.18, 0.62, 6.25);
+  }
 }
 resetCameraPosition();
 
@@ -132,7 +207,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.1;
 document.body.appendChild(renderer.domElement);
 
 const composer = new EffectComposer(renderer);
@@ -140,9 +215,9 @@ composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.35,
-  0.55,
-  0.86
+  0.38,
+  0.58,
+  0.84
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -155,9 +230,9 @@ scene.environmentIntensity = 0.85;
 roomEnv.dispose();
 pmremGenerator.dispose();
 
-// OrbitControls (disabled in Ship Control mode so the bottle stays still)
+// OrbitControls
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0.15, -0.08, 0);
+controls.target.set(0.12, -0.08, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 3.8;
@@ -166,7 +241,7 @@ controls.maxPolarAngle = Math.PI * 0.56;
 controls.enabled = false;
 
 // ---------------------------------------------------------------------------
-// Warm Sunlit Workshop Lighting
+// Workshop Lighting (supports Day / Mystic Night transition)
 // ---------------------------------------------------------------------------
 const ambientLight = new THREE.AmbientLight(0xfff1dc, 0.85);
 scene.add(ambientLight);
@@ -206,14 +281,12 @@ desk.position.set(0, -1.78, -1.0);
 desk.receiveShadow = true;
 scene.add(desk);
 
-// Warm workshop back wall
 const wallMat = new THREE.MeshStandardMaterial({ color: 0xa6896f, roughness: 0.92 });
 const backWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 14), wallMat);
 backWall.position.set(0, 3.2, -5.6);
 backWall.receiveShadow = true;
 scene.add(backWall);
 
-// Wooden shelf on top-left & right bookcase silhouette
 const shelfMat = new THREE.MeshStandardMaterial({
   map: createWoodTexture('#8c5a34', '#5c371c', 2, 1),
   roughness: 0.65,
@@ -222,7 +295,6 @@ const leftShelf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.9), shelfMat
 leftShelf.position.set(-3.8, 2.25, -4.9);
 scene.add(leftShelf);
 
-// Books on shelf
 const bookColors = [0x3b6e8c, 0x9b3b2e, 0x4b7a57, 0xc28a3d];
 for (let i = 0; i < 4; i++) {
   const book = new THREE.Mesh(
@@ -233,7 +305,6 @@ for (let i = 0; i < 4; i++) {
   scene.add(book);
 }
 
-// Terracotta potted succulent on the left side of the desk (matching reference!)
 const potMat = new THREE.MeshStandardMaterial({ color: 0xb85d3b, roughness: 0.78 });
 const succulentMat = new THREE.MeshStandardMaterial({ color: 0x4f8f5b, roughness: 0.55 });
 const leftPotGroup = new THREE.Group();
@@ -256,7 +327,6 @@ for (let i = 0; i < 9; i++) {
   leftPotGroup.add(leaf);
 }
 
-// Sketchpad / Blueprint notebook on the front-left of the desk
 const sketchpad = new THREE.Mesh(
   new THREE.BoxGeometry(1.45, 0.07, 1.75),
   new THREE.MeshStandardMaterial({ map: createSketchpadTexture(), roughness: 0.85 })
@@ -266,7 +336,7 @@ sketchpad.rotation.y = 0.28;
 sketchpad.receiveShadow = true;
 scene.add(sketchpad);
 
-// Background warm string lights draped across top-right
+// Background warm string lights
 const stringGroup = new THREE.Group();
 scene.add(stringGroup);
 const bulbPoints = [];
@@ -295,7 +365,7 @@ stringGroup.add(
 );
 
 // ---------------------------------------------------------------------------
-// Bottle Profile Helper (Chunkier Apothecary Shape matching reference image)
+// Bottle Profile Helper
 // ---------------------------------------------------------------------------
 function getBottleInnerRadius(x) {
   if (x < -2.32) return 0;
@@ -303,17 +373,13 @@ function getBottleInnerRadius(x) {
     const t = (x - -2.32) / 0.42;
     return 1.32 * Math.sin(t * Math.PI * 0.5);
   }
-  if (x <= 1.05) {
-    return 1.32;
-  }
+  if (x <= 1.05) return 1.32;
   if (x <= 1.82) {
     const t = (x - 1.05) / 0.77;
     const smooth = t * t * (3 - 2 * t);
     return THREE.MathUtils.lerp(1.32, 0.44, smooth);
   }
-  if (x <= 2.48) {
-    return 0.44;
-  }
+  if (x <= 2.48) return 0.44;
   return 0;
 }
 
@@ -323,7 +389,6 @@ function getBottleInnerRadius(x) {
 const bottleAnchor = new THREE.Group();
 scene.add(bottleAnchor);
 
-// Wooden Cradle Stand (matching reference arched legs & crossbar)
 const standWoodTex = createWoodTexture('#a86e3e', '#693d1d', 2, 2);
 const standMat = new THREE.MeshStandardMaterial({
   map: standWoodTex,
@@ -373,7 +438,7 @@ for (const zOff of [-0.52, 0.52]) {
   bottleAnchor.add(bar);
 }
 
-// Glass Bottle (LatheGeometry rotated horizontally along X)
+// Glass Bottle
 const lathePoints = [];
 const steps = 64;
 for (let i = 0; i <= steps; i++) {
@@ -383,7 +448,6 @@ for (let i = 0; i <= steps; i++) {
   if (x < -2.34) r = Math.max(0.01, (x + 2.38) * 6.5);
   lathePoints.push(new THREE.Vector2(r, x));
 }
-// Thick flared glass lip
 lathePoints.push(new THREE.Vector2(0.56, 2.47));
 lathePoints.push(new THREE.Vector2(0.58, 2.62));
 lathePoints.push(new THREE.Vector2(0.51, 2.66));
@@ -393,7 +457,7 @@ const bottleGeo = new THREE.LatheGeometry(lathePoints, 72);
 const bottleMat = new THREE.MeshPhysicalMaterial({
   color: 0xdcf4ff,
   transparent: true,
-  opacity: 0.26,
+  opacity: 0.25,
   roughness: 0.05,
   metalness: 0.02,
   ior: 1.52,
@@ -409,11 +473,10 @@ bottleMesh.rotation.z = -Math.PI / 2;
 bottleMesh.renderOrder = 10;
 bottleAnchor.add(bottleMesh);
 
-// Crisp inner glass rim outline so the bottle silhouette pops like the illustration
 const innerRimMat = new THREE.MeshBasicMaterial({
   color: 0xe0f2fe,
   transparent: true,
-  opacity: 0.15,
+  opacity: 0.14,
   side: THREE.BackSide,
   depthWrite: false,
 });
@@ -423,7 +486,7 @@ innerBottleMesh.scale.set(0.985, 0.985, 0.985);
 innerBottleMesh.renderOrder = 9;
 bottleAnchor.add(innerBottleMesh);
 
-// Chunky Cork Stopper
+// Cork Stopper
 const corkMat = new THREE.MeshStandardMaterial({
   map: createCorkTexture(),
   roughness: 0.9,
@@ -435,7 +498,7 @@ cork.position.set(2.65, 0, 0);
 cork.castShadow = true;
 bottleAnchor.add(cork);
 
-// Coiled Hemp Rope around Neck
+// Coiled Hemp Rope & Hanging Brass Compass Star Charm
 const ropeMat = new THREE.MeshStandardMaterial({
   color: 0xc8a16b,
   roughness: 0.88,
@@ -449,7 +512,6 @@ for (let i = 0; i < 5; i++) {
   bottleAnchor.add(coil);
 }
 
-// Hanging Brass 8-Point Compass Star Charm
 const charmPivot = new THREE.Group();
 charmPivot.position.set(2.18, -0.5, 0);
 bottleAnchor.add(charmPivot);
@@ -476,17 +538,14 @@ for (let i = 0; i < 4; i++) {
 }
 
 // ---------------------------------------------------------------------------
-// Interior Diorama: Sun, Clouds, Ocean Waves + Big Curling Wave, Ship & Dolphin
+// Interior Diorama: Sun/Moon, Clouds, Ocean Waves + Curling Wave, Dolphin
 // ---------------------------------------------------------------------------
 const interiorGroup = new THREE.Group();
 bottleAnchor.add(interiorGroup);
 
-// Glowing Sun inside the upper-right of the bottle
 const glowTex = createGlowTexture();
-const sunMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(0.21, 24, 24),
-  new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 2.0, 0.85) })
-);
+const sunMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 2.0, 0.85) });
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(0.21, 24, 24), sunMat);
 sunMesh.position.set(0.75, 0.78, -0.35);
 interiorGroup.add(sunMesh);
 
@@ -494,16 +553,15 @@ const sunHalo = new THREE.Sprite(
   new THREE.SpriteMaterial({
     map: glowTex,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
 );
 sunHalo.position.copy(sunMesh.position);
-sunHalo.scale.set(1.15, 1.15, 1);
+sunHalo.scale.set(1.2, 1.2, 1);
 interiorGroup.add(sunHalo);
 
-// Fluffy 3D Clouds (matching reference positions)
 const cloudMat = new THREE.MeshStandardMaterial({
   color: 0xf8fafc,
   roughness: 0.88,
@@ -533,9 +591,7 @@ createCloud(-0.58, 0.88, -0.32, 0.72);
 createCloud(-1.62, 0.36, -0.18, 0.65);
 createCloud(1.12, 0.48, -0.2, 0.92);
 
-// ---------------------------------------------------------------------------
-// Dynamic Ocean Surface + Large Dramatic Curling Wave
-// ---------------------------------------------------------------------------
+// Dynamic Ocean Surface
 const waterPivot = new THREE.Group();
 waterPivot.position.set(0, -0.38, 0);
 interiorGroup.add(waterPivot);
@@ -555,9 +611,7 @@ for (let i = 0; i < waterPosAttr.count; i++) {
   const maxR = Math.max(0.05, getBottleInnerRadius(x) - 0.05);
   const yFloor = -0.38;
   const maxZ = Math.sqrt(Math.max(0.001, maxR * maxR - yFloor * yFloor));
-  if (Math.abs(z) > maxZ) {
-    z = Math.sign(z) * maxZ;
-  }
+  if (Math.abs(z) > maxZ) z = Math.sign(z) * maxZ;
   waterPosAttr.setX(i, x);
   waterPosAttr.setZ(i, z);
   waterBaseXZ.push([x, z, maxZ]);
@@ -581,7 +635,6 @@ const waterMesh = new THREE.Mesh(waterGeo, waterMat);
 waterMesh.receiveShadow = true;
 waterPivot.add(waterMesh);
 
-// Deep water lower volume fill
 const deepWaterGeo = new THREE.CylinderGeometry(
   1.28,
   1.28,
@@ -604,7 +657,7 @@ const deepWater = new THREE.Mesh(deepWaterGeo, deepWaterMat);
 deepWater.position.set(-0.45, -0.02, 0);
 waterPivot.add(deepWater);
 
-// Large Dramatic Curling Wave on the left (matching the reference image!)
+// Large Curling Wave + Seafoam
 const foamMat = new THREE.MeshStandardMaterial({
   color: 0xf0f9ff,
   roughness: 0.52,
@@ -621,7 +674,6 @@ const waveMain = new THREE.Mesh(
 waveMain.rotation.z = Math.PI * 0.08;
 waveCurlGroup.add(waveMain);
 
-// Layered white seafoam curls along the wave crest
 for (let i = 0; i < 10; i++) {
   const foam = new THREE.Mesh(
     new THREE.SphereGeometry(0.082 + (i % 3) * 0.022, 10, 10),
@@ -636,9 +688,7 @@ for (let i = 0; i < 10; i++) {
   waveCurlGroup.add(foam);
 }
 
-// ---------------------------------------------------------------------------
-// Sculpted Jumping Dolphin (right side)
-// ---------------------------------------------------------------------------
+// Leaping Dolphin
 const dolphinPivot = new THREE.Group();
 dolphinPivot.position.set(0.92, -0.34, 0.18);
 interiorGroup.add(dolphinPivot);
@@ -654,23 +704,20 @@ const dolphinMat = new THREE.MeshPhysicalMaterial({
 const dBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.2, 8, 14), dolphinMat);
 dBody.rotation.z = Math.PI / 2;
 dolphinGroup.add(dBody);
-
 const dSnout = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.078, 10), dolphinMat);
 dSnout.rotation.z = -Math.PI / 2;
 dSnout.position.set(0.15, -0.012, 0);
 dolphinGroup.add(dSnout);
-
 const dFin = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.075, 6), dolphinMat);
 dFin.position.set(-0.01, 0.068, 0);
 dFin.rotation.z = 0.38;
 dolphinGroup.add(dFin);
-
 const dTail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.016, 0.11), dolphinMat);
 dTail.position.set(-0.15, 0.012, 0);
 dolphinGroup.add(dTail);
 
 // ---------------------------------------------------------------------------
-// Detailed 3D Sailing Ship (Independent Tilt & Yaw!)
+// Highly Detailed Fantasy Arcane Galleon (Independent Tilt & Yaw!)
 // ---------------------------------------------------------------------------
 const shipTiltGroup = new THREE.Group();
 shipTiltGroup.position.set(-0.18, -0.3, 0);
@@ -683,49 +730,58 @@ const shipBobGroup = new THREE.Group();
 shipYawGroup.add(shipBobGroup);
 
 const hullWoodMat = new THREE.MeshStandardMaterial({
-  color: 0xb2462b,
-  roughness: 0.52,
-  metalness: 0.06,
+  color: 0x8f3322,
+  roughness: 0.48,
+  metalness: 0.1,
 });
 const darkWoodMat = new THREE.MeshStandardMaterial({
-  color: 0x522914,
-  roughness: 0.65,
+  color: 0x3b1d0f,
+  roughness: 0.62,
 });
 const deckWoodMat = new THREE.MeshStandardMaterial({
-  color: 0xd19b64,
-  roughness: 0.72,
-});
-const sailMat = new THREE.MeshStandardMaterial({
-  color: 0xfff6dd,
-  roughness: 0.72,
-  side: THREE.DoubleSide,
+  color: 0xc9935b,
+  roughness: 0.7,
 });
 const goldTrimMat = new THREE.MeshStandardMaterial({
   color: 0xfbbf24,
-  metalness: 0.85,
-  roughness: 0.25,
+  metalness: 0.88,
+  roughness: 0.22,
 });
 const lanternGlowMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color(2.6, 1.9, 0.7),
+  color: new THREE.Color(2.7, 1.95, 0.72),
+});
+const arcaneCrystalMat = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(0.55, 2.4, 2.8),
 });
 
-// Hull
+const plainSailMat = new THREE.MeshStandardMaterial({
+  map: createFantasySailTexture(false),
+  roughness: 0.72,
+  side: THREE.DoubleSide,
+});
+const emblemSailMat = new THREE.MeshStandardMaterial({
+  map: createFantasySailTexture(true),
+  roughness: 0.7,
+  side: THREE.DoubleSide,
+});
+
+// Sculpted Galleon Hull
 const hullShape = new THREE.Shape();
-hullShape.moveTo(-0.74, -0.06);
-hullShape.quadraticCurveTo(-0.8, 0.15, -0.7, 0.3);
-hullShape.lineTo(-0.38, 0.3);
-hullShape.lineTo(-0.34, 0.19);
-hullShape.lineTo(0.46, 0.19);
-hullShape.quadraticCurveTo(0.75, 0.23, 0.88, 0.36);
-hullShape.quadraticCurveTo(0.72, 0.02, 0.46, -0.14);
-hullShape.lineTo(-0.52, -0.14);
-hullShape.quadraticCurveTo(-0.7, -0.12, -0.74, -0.06);
+hullShape.moveTo(-0.76, -0.05);
+hullShape.quadraticCurveTo(-0.84, 0.18, -0.74, 0.34);
+hullShape.lineTo(-0.38, 0.34);
+hullShape.lineTo(-0.34, 0.2);
+hullShape.lineTo(0.46, 0.2);
+hullShape.quadraticCurveTo(0.76, 0.25, 0.92, 0.4);
+hullShape.quadraticCurveTo(0.74, 0.02, 0.46, -0.14);
+hullShape.lineTo(-0.54, -0.14);
+hullShape.quadraticCurveTo(-0.72, -0.12, -0.76, -0.05);
 
 const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
-  depth: 0.36,
+  depth: 0.38,
   bevelEnabled: true,
-  bevelThickness: 0.075,
-  bevelSize: 0.055,
+  bevelThickness: 0.08,
+  bevelSize: 0.06,
   bevelSegments: 4,
 });
 hullGeo.center();
@@ -734,117 +790,204 @@ hullMesh.position.y = 0.05;
 hullMesh.castShadow = true;
 shipBobGroup.add(hullMesh);
 
-const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.032, 0.38), deckWoodMat);
+// Dark Keel & Gold Filigree Trim Ribs along Hull
+const keel = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 0.07), darkWoodMat);
+keel.position.set(0.02, -0.16, 0);
+shipBobGroup.add(keel);
+
+for (let i = 0; i < 6; i++) {
+  const rx = -0.36 + i * 0.165;
+  const rib = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.011, 6, 18, Math.PI), goldTrimMat);
+  rib.rotation.y = Math.PI / 2;
+  rib.rotation.x = Math.PI;
+  rib.position.set(rx, 0.11, 0);
+  shipBobGroup.add(rib);
+}
+
+// Main Deck, Forecastle & Helm (Ship's Wheel)
+const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.032, 0.4), deckWoodMat);
 mainDeck.position.set(0.04, 0.19, 0);
 shipBobGroup.add(mainDeck);
 
-// Stern Cabin with warm glowing arched windows
-const sternCabin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.19, 0.36), hullWoodMat);
-sternCabin.position.set(-0.56, 0.28, 0);
+const helmWheel = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 8, 16), goldTrimMat);
+helmWheel.rotation.y = Math.PI / 2;
+helmWheel.position.set(-0.36, 0.39, 0);
+shipBobGroup.add(helmWheel);
+
+// Deck Barrels & Miniature Brass Cannons
+for (const [bx, bz] of [[-0.14, 0.12], [-0.18, 0.08], [0.22, -0.12]]) {
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.055, 10), darkWoodMat);
+  barrel.position.set(bx, 0.23, bz);
+  shipBobGroup.add(barrel);
+}
+
+for (let i = 0; i < 4; i++) {
+  const cx = -0.22 + i * 0.18;
+  for (const cz of [-0.235, 0.235]) {
+    const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.017, 0.08, 8), goldTrimMat);
+    cannon.rotation.x = Math.PI / 2;
+    cannon.position.set(cx, 0.15, cz);
+    shipBobGroup.add(cannon);
+  }
+}
+
+// Ornate Multi-Tiered Stern Castle & Balcony
+const sternCabin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.21, 0.38), hullWoodMat);
+sternCabin.position.set(-0.56, 0.29, 0);
 shipBobGroup.add(sternCabin);
 
-for (const zSide of [-0.185, 0.185]) {
+const sternRoof = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.42), goldTrimMat);
+sternRoof.position.set(-0.56, 0.4, 0);
+shipBobGroup.add(sternRoof);
+
+// Balcony Balustrade at Stern
+const balcony = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.38), goldTrimMat);
+balcony.position.set(-0.78, 0.24, 0);
+shipBobGroup.add(balcony);
+
+// Glowing Arched Stained-Glass Cabin Windows (sides + rear)
+for (const zSide of [-0.195, 0.195]) {
   for (let w = 0; w < 3; w++) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.055, 0.08), lanternGlowMat);
-    win.position.set(-0.63 + w * 0.072, 0.28, zSide);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.09), lanternGlowMat);
+    win.position.set(-0.65 + w * 0.085, 0.29, zSide);
     if (zSide < 0) win.rotation.y = Math.PI;
     shipBobGroup.add(win);
   }
 }
+for (let w = -1; w <= 1; w++) {
+  const rearWin = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.09), lanternGlowMat);
+  rearWin.rotation.y = -Math.PI / 2;
+  rearWin.position.set(-0.755, 0.31, w * 0.1);
+  shipBobGroup.add(rearWin);
+}
 
-// Gold Trim Rails & Brass Portholes
-const rail = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.026, 0.47), goldTrimMat);
-rail.position.set(0.02, 0.205, 0);
+// Gold Trim Rails & Glowing Arcane Rune Crystals along Hull
+const rail = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.028, 0.5), goldTrimMat);
+rail.position.set(0.02, 0.21, 0);
 shipBobGroup.add(rail);
 
-for (let i = 0; i < 6; i++) {
-  const px = -0.36 + i * 0.165;
-  for (const pz of [-0.23, 0.23]) {
-    const porthole = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.009, 8, 16), goldTrimMat);
-    porthole.position.set(px, 0.075, pz);
-    shipBobGroup.add(porthole);
+for (let i = 0; i < 5; i++) {
+  const px = -0.34 + i * 0.18;
+  for (const pz of [-0.245, 0.245]) {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), arcaneCrystalMat);
+    gem.scale.set(1, 1.35, 0.6);
+    gem.position.set(px, 0.075, pz);
+    shipBobGroup.add(gem);
   }
 }
 
-// Bowsprit & Hanging Anchor
-const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.026, 0.62, 10), darkWoodMat);
+// Dragon-Crest Figurehead + Levitating Arcane Mana Crystal at Bow
+const prowCrest = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 6), goldTrimMat);
+prowCrest.rotation.z = -Math.PI * 0.28;
+prowCrest.position.set(0.84, 0.34, 0);
+shipBobGroup.add(prowCrest);
+
+const bowCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), arcaneCrystalMat);
+bowCrystal.scale.set(0.75, 1.45, 0.75);
+bowCrystal.position.set(0.95, 0.44, 0);
+shipBobGroup.add(bowCrystal);
+
+// Bowsprit, Anchor & Hanging Arcane Lanterns
+const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.028, 0.66, 10), darkWoodMat);
 bowsprit.rotation.z = -Math.PI * 0.36;
-bowsprit.position.set(0.92, 0.34, 0);
+bowsprit.position.set(0.94, 0.35, 0);
 shipBobGroup.add(bowsprit);
 
-const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.011, 8, 16, Math.PI), goldTrimMat);
-anchor.position.set(0.58, 0.12, 0.23);
+const anchor = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.012, 8, 16, Math.PI), goldTrimMat);
+anchor.position.set(0.6, 0.12, 0.24);
 anchor.rotation.z = Math.PI;
 shipBobGroup.add(anchor);
 
-// Warm Stern & Bow Lanterns
-const sternLantern = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), lanternGlowMat);
-sternLantern.position.set(-0.76, 0.42, 0);
-shipBobGroup.add(sternLantern);
-
-const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), lanternGlowMat);
-bowLantern.position.set(1.18, 0.46, 0);
+// Twin Golden Stern Lanterns + Bow Lantern
+for (const lz of [-0.15, 0.15]) {
+  const sl = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), lanternGlowMat);
+  sl.position.set(-0.79, 0.44, lz);
+  shipBobGroup.add(sl);
+}
+const bowLantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), lanternGlowMat);
+bowLantern.position.set(1.22, 0.48, 0);
 shipBobGroup.add(bowLantern);
 
-// Full Billowing Cream Sails (larger & fuller, matching reference!)
-function createBillowingSail(width, height) {
+// Billowing Fantasy Sails
+function createBillowingSail(width, height, mat) {
   const geo = new THREE.PlaneGeometry(width, height, 10, 10);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i) / (width * 0.5);
     const v = pos.getY(i) / (height * 0.5);
-    const bulge = Math.cos(u * Math.PI * 0.5) * Math.cos(v * Math.PI * 0.5) * 0.11;
+    const bulge = Math.cos(u * Math.PI * 0.5) * Math.cos(v * Math.PI * 0.5) * 0.115;
     pos.setZ(i, bulge);
   }
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, sailMat);
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.y = Math.PI / 2;
   mesh.castShadow = true;
   return mesh;
 }
 
 const mastSpecs = [
-  { x: -0.46, height: 0.84, yBase: 0.34, sails: [[0.34, 0.28, 0.52]] },
-  { x: 0.02, height: 1.12, yBase: 0.19, sails: [[0.46, 0.34, 0.48], [0.36, 0.28, 0.84]] },
-  { x: 0.48, height: 0.94, yBase: 0.19, sails: [[0.38, 0.3, 0.46], [0.28, 0.24, 0.78]] },
+  { x: -0.46, height: 0.88, yBase: 0.36, crowNest: false, sails: [[0.34, 0.28, 0.52, false]] },
+  { x: 0.02, height: 1.16, yBase: 0.19, crowNest: true, sails: [[0.48, 0.36, 0.48, true], [0.36, 0.28, 0.86, false]] },
+  { x: 0.48, height: 0.96, yBase: 0.19, crowNest: true, sails: [[0.38, 0.3, 0.46, true], [0.28, 0.24, 0.78, false]] },
 ];
 
 for (const spec of mastSpecs) {
   const mast = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.024, spec.height, 10),
+    new THREE.CylinderGeometry(0.015, 0.025, spec.height, 10),
     darkWoodMat
   );
   mast.position.set(spec.x, spec.yBase + spec.height / 2, 0);
   mast.castShadow = true;
   shipBobGroup.add(mast);
 
-  for (const [sw, sh, sy] of spec.sails) {
+  if (spec.crowNest) {
+    const nest = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.038, 0.055, 12), darkWoodMat);
+    nest.position.set(spec.x, spec.yBase + spec.height * 0.66, 0);
+    shipBobGroup.add(nest);
+  }
+
+  for (const [sw, sh, sy, useEmblem] of spec.sails) {
     const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, sw + 0.08, 8), darkWoodMat);
     yard.rotation.x = Math.PI / 2;
     yard.position.set(spec.x, spec.yBase + sy + sh * 0.5, 0);
     shipBobGroup.add(yard);
 
-    const sail = createBillowingSail(sw, sh);
+    const sail = createBillowingSail(sw, sh, useEmblem ? emblemSailMat : plainSailMat);
     sail.position.set(spec.x + 0.025, spec.yBase + sy, 0);
     shipBobGroup.add(sail);
   }
 }
 
-// Shrouds / Rigging Lines
+// Swept-back Fantasy Spanker Sail on Mizzenmast
+const spankerShape = new THREE.Shape();
+spankerShape.moveTo(0, 0);
+spankerShape.lineTo(-0.34, -0.05);
+spankerShape.lineTo(-0.28, 0.32);
+spankerShape.lineTo(0, 0.22);
+spankerShape.closePath();
+const spankerSail = new THREE.Mesh(new THREE.ShapeGeometry(spankerShape), plainSailMat);
+spankerSail.position.set(-0.46, 0.56, 0);
+shipBobGroup.add(spankerSail);
+
+// Detailed Crisscrossing Rigging & Shrouds
 const rigPts = [];
 for (const spec of mastSpecs) {
-  const topY = spec.yBase + spec.height * 0.9;
-  for (const zSide of [-0.2, 0.2]) {
+  const topY = spec.yBase + spec.height * 0.92;
+  for (const zSide of [-0.22, 0.22]) {
     rigPts.push(new THREE.Vector3(spec.x, topY, 0));
-    rigPts.push(new THREE.Vector3(spec.x - 0.08, 0.2, zSide));
+    rigPts.push(new THREE.Vector3(spec.x - 0.1, 0.21, zSide));
     rigPts.push(new THREE.Vector3(spec.x, topY, 0));
-    rigPts.push(new THREE.Vector3(spec.x + 0.08, 0.2, zSide));
+    rigPts.push(new THREE.Vector3(spec.x + 0.1, 0.21, zSide));
   }
 }
+// Stays between masts & bowsprit
+rigPts.push(new THREE.Vector3(-0.46, 1.18, 0), new THREE.Vector3(0.02, 1.32, 0));
+rigPts.push(new THREE.Vector3(0.02, 1.32, 0), new THREE.Vector3(0.48, 1.12, 0));
+rigPts.push(new THREE.Vector3(0.48, 1.12, 0), new THREE.Vector3(1.18, 0.5, 0));
 const rigGeo = new THREE.BufferGeometry().setFromPoints(rigPts);
 shipBobGroup.add(new THREE.LineSegments(rigGeo, new THREE.LineBasicMaterial({ color: 0x3b2314 })));
 
-// Two Large Triangular Jib Sails on the bowsprit
+// Two Large Triangular Jib Sails
 for (const [jx, jy, jw, jh] of [
   [0.72, 0.62, 0.48, 0.44],
   [0.9, 0.5, 0.38, 0.34],
@@ -854,46 +997,50 @@ for (const [jx, jy, jw, jh] of [
   jibShape.lineTo(jw, -jh * 0.46);
   jibShape.lineTo(0.04, jh * 0.56);
   jibShape.closePath();
-  const jib = new THREE.Mesh(new THREE.ShapeGeometry(jibShape), sailMat);
+  const jib = new THREE.Mesh(new THREE.ShapeGeometry(jibShape), plainSailMat);
   jib.position.set(jx - 0.18, jy, 0);
   shipBobGroup.add(jib);
 }
 
-// Red Swallowtail Flag at Mainmast Top
-const flagMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.17, 0.085),
-  new THREE.MeshStandardMaterial({ color: 0xe11d48, side: THREE.DoubleSide })
-);
-flagMesh.position.set(-0.07, 1.3, 0);
+// Flowing Crimson & Gold Fantasy Pennants at Mastheads
+const pennantMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, side: THREE.DoubleSide });
+const flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.085, 6, 1), pennantMat);
+flagMesh.position.set(-0.1, 1.33, 0);
 shipBobGroup.add(flagMesh);
 
-// Festive Birthday Bunting Flags between Masts
-const buntingColors = [0xf472b6, 0xfbbf24, 0x38bdf8, 0x4ade80, 0xfb7185, 0xa78bfa];
-const buntingLinePts = [
-  new THREE.Vector3(-0.46, 1.12, 0),
-  new THREE.Vector3(0.02, 1.24, 0),
-  new THREE.Vector3(0.48, 1.06, 0),
-];
-const buntingGeo = new THREE.BufferGeometry().setFromPoints(buntingLinePts);
-shipBobGroup.add(new THREE.Line(buntingGeo, new THREE.LineBasicMaterial({ color: 0x3b2314 })));
+const foreFlag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06, 4, 1), pennantMat);
+foreFlag.position.set(0.4, 1.13, 0);
+shipBobGroup.add(foreFlag);
 
-for (let i = 0; i < 10; i++) {
-  const t = (i + 1) / 11;
-  const x = THREE.MathUtils.lerp(-0.44, 0.46, t);
-  const y = 1.21 - Math.abs(x - 0.02) * 0.25;
-  const pennant = new THREE.Mesh(
-    new THREE.ConeGeometry(0.026, 0.06, 3),
-    new THREE.MeshStandardMaterial({ color: buntingColors[i % buntingColors.length] })
-  );
-  pennant.rotation.z = Math.PI;
-  pennant.position.set(x, y - 0.028, 0);
-  shipBobGroup.add(pennant);
+// ---------------------------------------------------------------------------
+// Arcane Mana Spores inside the Bottle + Warm Dust Motes in Room
+// ---------------------------------------------------------------------------
+const sporeCount = 48;
+const sporePos = new Float32Array(sporeCount * 3);
+const sporeAngles = new Float32Array(sporeCount);
+const sporeRadii = new Float32Array(sporeCount);
+for (let i = 0; i < sporeCount; i++) {
+  sporeAngles[i] = Math.random() * Math.PI * 2;
+  sporeRadii[i] = 0.35 + Math.random() * 0.85;
+  sporePos[i * 3] = (Math.random() - 0.5) * 2.8;
+  sporePos[i * 3 + 1] = -0.25 + Math.random() * 1.1;
+  sporePos[i * 3 + 2] = (Math.random() - 0.5) * 1.1;
 }
+const sporeGeo = new THREE.BufferGeometry();
+sporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
+const sporeMat = new THREE.PointsMaterial({
+  map: glowTex,
+  color: new THREE.Color(0.6, 2.2, 2.5),
+  size: 0.085,
+  transparent: true,
+  opacity: 0.72,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const arcaneSpores = new THREE.Points(sporeGeo, sporeMat);
+interiorGroup.add(arcaneSpores);
 
-// ---------------------------------------------------------------------------
-// Golden Dust & Birthday Confetti
-// ---------------------------------------------------------------------------
-const dustCount = 85;
+const dustCount = 80;
 const dustPos = new Float32Array(dustCount * 3);
 for (let i = 0; i < dustCount; i++) {
   dustPos[i * 3] = (Math.random() - 0.5) * 10;
@@ -905,83 +1052,17 @@ dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
 const dustMat = new THREE.PointsMaterial({
   map: glowTex,
   color: new THREE.Color(2.0, 1.6, 0.8),
-  size: 0.14,
+  size: 0.13,
   transparent: true,
-  opacity: 0.55,
+  opacity: 0.5,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
 });
 const dustParticles = new THREE.Points(dustGeo, dustMat);
 scene.add(dustParticles);
 
-const confettiGroup = new THREE.Group();
-scene.add(confettiGroup);
-const confettiPieces = [];
-const confettiPalette = [0xf472b6, 0xfbbf24, 0x38bdf8, 0x4ade80, 0xc084fc, 0xfb7185];
-
-function spawnConfetti(amount = 110) {
-  for (let i = 0; i < amount; i++) {
-    const piece = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.09, 0.048),
-      new THREE.MeshStandardMaterial({
-        color: confettiPalette[i % confettiPalette.length],
-        emissive: confettiPalette[i % confettiPalette.length],
-        emissiveIntensity: 0.4,
-        roughness: 0.25,
-        side: THREE.DoubleSide,
-      })
-    );
-    piece.position.set((Math.random() - 0.5) * 3.8, 2.2 + Math.random() * 0.8, (Math.random() - 0.5) * 2.2);
-    confettiGroup.add(piece);
-    confettiPieces.push({
-      mesh: piece,
-      vx: (Math.random() - 0.5) * 3.5,
-      vy: 1.4 + Math.random() * 2.4,
-      vz: (Math.random() - 0.5) * 3.2,
-      rx: (Math.random() - 0.5) * 9,
-      ry: (Math.random() - 0.5) * 9,
-      life: 1.0,
-    });
-  }
-}
-
 // ---------------------------------------------------------------------------
-// Web Audio Happy Birthday Chime
-// ---------------------------------------------------------------------------
-let audioCtx = null;
-let musicPlaying = false;
-let musicTimer = null;
-const melody = [
-  [261.63, 0.3], [261.63, 0.2], [293.66, 0.5], [261.63, 0.5], [349.23, 0.5], [329.63, 0.9],
-  [261.63, 0.3], [261.63, 0.2], [293.66, 0.5], [261.63, 0.5], [392.0, 0.5], [349.23, 0.9],
-  [261.63, 0.3], [261.63, 0.2], [523.25, 0.5], [440.0, 0.5], [349.23, 0.5], [329.63, 0.5], [293.66, 0.8],
-  [466.16, 0.3], [466.16, 0.2], [440.0, 0.5], [349.23, 0.5], [392.0, 0.5], [349.23, 1.0],
-];
-
-function playNote(freq, duration) {
-  if (!audioCtx) return;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = 'sine';
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.11, audioCtx.currentTime + 0.03);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + duration + 0.02);
-}
-
-function scheduleMelody(step = 0) {
-  if (!musicPlaying) return;
-  const [freq, dur] = melody[step % melody.length];
-  playNote(freq, dur * 0.9);
-  musicTimer = setTimeout(() => scheduleMelody(step + 1), dur * 650);
-}
-
-// ---------------------------------------------------------------------------
-// Ship State, Pointer Drag & Mobile Gyroscope (DeviceOrientationEvent)
+// Ship State, Orientation-Aware Gyroscope & Mobile Landscape Support
 // ---------------------------------------------------------------------------
 const shipState = {
   targetRollDeg: 0,
@@ -997,6 +1078,7 @@ const shipState = {
   gyroBaselineGamma: null,
   lastBeta: null,
   lastGamma: null,
+  mysticNight: false,
 };
 
 const hud = document.getElementById('hud');
@@ -1010,9 +1092,9 @@ const valRoll = document.getElementById('val-roll');
 const valPitch = document.getElementById('val-pitch');
 const valYaw = document.getElementById('val-yaw');
 const gyroBtn = document.getElementById('btn-gyro');
+const landscapeBtn = document.getElementById('btn-landscape');
 const recenterBtn = document.getElementById('btn-recenter');
-const celebrateBtn = document.getElementById('btn-celebrate');
-const musicBtn = document.getElementById('btn-music');
+const atmosphereBtn = document.getElementById('btn-atmosphere');
 const spinBtn = document.getElementById('btn-spin');
 const gyroStatus = document.getElementById('gyro-status');
 
@@ -1090,6 +1172,13 @@ window.addEventListener('pointerup', () => {
   isDraggingShip = false;
 });
 
+function getScreenOrientationAngle() {
+  if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+    return window.screen.orientation.angle;
+  }
+  return typeof window.orientation === 'number' ? window.orientation : 0;
+}
+
 function handleDeviceOrientation(e) {
   if (!shipState.gyroEnabled) return;
   if (e.beta === null || e.gamma === null) return;
@@ -1102,14 +1191,28 @@ function handleDeviceOrientation(e) {
     shipState.gyroBaselineGamma = e.gamma;
   }
 
-  const deltaGamma = THREE.MathUtils.clamp(e.gamma - shipState.gyroBaselineGamma, -35, 35);
-  const deltaBeta = THREE.MathUtils.clamp(e.beta - shipState.gyroBaselineBeta, -30, 30);
+  const dBeta = e.beta - shipState.gyroBaselineBeta;
+  const dGamma = e.gamma - shipState.gyroBaselineGamma;
+  const angle = ((getScreenOrientationAngle() % 360) + 360) % 360;
 
-  shipState.targetRollDeg = deltaGamma;
-  shipState.targetPitchDeg = deltaBeta;
+  let roll = dGamma;
+  let pitch = dBeta;
+  if (angle === 90) {
+    roll = -dBeta;
+    pitch = dGamma;
+  } else if (angle === 270) {
+    roll = dBeta;
+    pitch = -dGamma;
+  } else if (angle === 180) {
+    roll = -dGamma;
+    pitch = -dBeta;
+  }
+
+  shipState.targetRollDeg = THREE.MathUtils.clamp(roll, -35, 35);
+  shipState.targetPitchDeg = THREE.MathUtils.clamp(pitch, -30, 30);
   syncSlidersFromState();
 
-  gyroStatus.textContent = `📱 Nghiêng: ${Math.round(deltaGamma)}° / ${Math.round(deltaBeta)}°`;
+  gyroStatus.textContent = `📱 Nghiêng: ${Math.round(shipState.targetRollDeg)}° / ${Math.round(shipState.targetPitchDeg)}°`;
 }
 
 async function enableGyroscope() {
@@ -1153,10 +1256,27 @@ function disableGyroscope() {
 }
 
 gyroBtn.addEventListener('click', () => {
-  if (shipState.gyroEnabled) {
-    disableGyroscope();
-  } else {
-    enableGyroscope();
+  if (shipState.gyroEnabled) disableGyroscope();
+  else enableGyroscope();
+});
+
+// Landscape Fullscreen Mode Button for Mobile
+landscapeBtn.addEventListener('click', async () => {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      const isCurrentlyLandscape = window.innerWidth > window.innerHeight;
+      await screen.orientation.lock(isCurrentlyLandscape ? 'portrait' : 'landscape');
+      landscapeBtn.textContent = isCurrentlyLandscape ? '📲 Xoay ngang' : '📱 Xoay dọc';
+    } else {
+      gyroStatus.textContent = 'Hãy xoay ngang điện thoại để xem toàn màn hình';
+      gyroStatus.classList.remove('hidden');
+    }
+  } catch {
+    gyroStatus.textContent = 'Hãy xoay ngang điện thoại để xem toàn màn hình';
+    gyroStatus.classList.remove('hidden');
   }
 });
 
@@ -1170,30 +1290,36 @@ recenterBtn.addEventListener('click', () => {
   shipState.targetYawDeg = 0;
   syncSlidersFromState();
   resetCameraPosition();
-  controls.target.set(0.15, -0.08, 0);
+  controls.target.set(0.12, -0.08, 0);
   controls.update();
 });
 
-celebrateBtn.addEventListener('click', () => {
-  spawnConfetti(120);
-});
-
-musicBtn.addEventListener('click', () => {
-  musicPlaying = !musicPlaying;
-  if (musicPlaying) {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    musicBtn.textContent = '🎵 Nhạc: Bật';
-    scheduleMelody(0);
+atmosphereBtn.addEventListener('click', () => {
+  shipState.mysticNight = !shipState.mysticNight;
+  if (shipState.mysticNight) {
+    atmosphereBtn.textContent = '☀️ Ban ngày';
+    scene.background.setHex(0x161c2e);
+    scene.fog.color.setHex(0x141a2b);
+    ambientLight.intensity = 0.35;
+    hemiLight.intensity = 0.25;
+    keyLight.intensity = 18;
+    sunMat.color.setRGB(1.4, 2.0, 2.8);
+    bloomPass.strength = 0.62;
   } else {
-    clearTimeout(musicTimer);
-    musicBtn.textContent = '🎵 Nhạc: Tắt';
+    atmosphereBtn.textContent = '🌙 Đêm huyền bí';
+    scene.background.setHex(0x8e7259);
+    scene.fog.color.setHex(0x7c6049);
+    ambientLight.intensity = 0.85;
+    hemiLight.intensity = 0.65;
+    keyLight.intensity = 52;
+    sunMat.color.setRGB(2.5, 2.0, 0.85);
+    bloomPass.strength = 0.38;
   }
 });
 
 spinBtn.addEventListener('click', () => {
   shipState.autoSpin = !shipState.autoSpin;
-  spinBtn.textContent = `🧭 Tự xoay tàu: ${shipState.autoSpin ? 'Bật' : 'Tắt'}`;
+  spinBtn.textContent = `🧭 Tự xoay: ${shipState.autoSpin ? 'Bật' : 'Tắt'}`;
 });
 
 if (
@@ -1204,12 +1330,22 @@ if (
   enableGyroscope();
 }
 
-window.addEventListener('resize', () => {
+function handleResizeAndOrientation() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   composer.setSize(window.innerWidth, window.innerHeight);
+  resetCameraPosition();
+  if (shipState.gyroEnabled) {
+    shipState.gyroBaselineBeta = null;
+    shipState.gyroBaselineGamma = null;
+  }
+}
+
+window.addEventListener('resize', handleResizeAndOrientation);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleResizeAndOrientation, 120);
 });
 
 // ---------------------------------------------------------------------------
@@ -1243,7 +1379,13 @@ function animate() {
   shipBobGroup.rotation.z = Math.sin(t * 1.6) * 0.035;
   shipBobGroup.rotation.x = Math.cos(t * 1.9) * 0.025;
 
-  flagMesh.rotation.y = Math.sin(t * 7.5) * 0.22;
+  // Levitating bow arcane crystal gentle bob & spin
+  bowCrystal.position.y = 0.44 + Math.sin(t * 3.2) * 0.025;
+  bowCrystal.rotation.y = t * 1.4;
+
+  // Fluttering fantasy pennants
+  flagMesh.rotation.y = Math.sin(t * 7.5) * 0.24;
+  foreFlag.rotation.y = Math.sin(t * 8.2 + 1.0) * 0.22;
 
   waterPivot.rotation.z = THREE.MathUtils.lerp(waterPivot.rotation.z, shipState.currentRoll * 0.38, 0.1);
   waterPivot.rotation.x = THREE.MathUtils.lerp(waterPivot.rotation.x, shipState.currentPitch * 0.38, 0.1);
@@ -1282,25 +1424,18 @@ function animate() {
     c.group.position.x = c.baseX + Math.sin(t * 0.35 + c.phase) * 0.06;
   }
 
-  dustParticles.rotation.y = t * 0.025;
-
-  for (let i = confettiPieces.length - 1; i >= 0; i--) {
-    const p = confettiPieces[i];
-    p.vy -= 4.2 * delta;
-    p.mesh.position.x += p.vx * delta;
-    p.mesh.position.y += p.vy * delta;
-    p.mesh.position.z += p.vz * delta;
-    p.mesh.rotation.x += p.rx * delta;
-    p.mesh.rotation.y += p.ry * delta;
-    p.life -= delta * 0.25;
-
-    if (p.life <= 0 || p.mesh.position.y < -1.55) {
-      confettiGroup.remove(p.mesh);
-      p.mesh.geometry.dispose();
-      p.mesh.material.dispose();
-      confettiPieces.splice(i, 1);
-    }
+  // Swirling arcane mana spores inside the bottle
+  const sAttr = sporeGeo.getAttribute('position');
+  for (let i = 0; i < sporeCount; i++) {
+    sporeAngles[i] += delta * 0.4;
+    let y = sAttr.array[i * 3 + 1] + delta * 0.16;
+    if (y > 0.95) y = -0.32;
+    sAttr.array[i * 3 + 1] = y;
+    sAttr.array[i * 3 + 2] = Math.sin(sporeAngles[i]) * sporeRadii[i] * 0.65;
   }
+  sAttr.needsUpdate = true;
+
+  dustParticles.rotation.y = t * 0.025;
 
   if (controls.enabled) {
     controls.update();
